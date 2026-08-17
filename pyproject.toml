@@ -1,0 +1,20 @@
+[project]
+name = "viperscan"
+version = "0.1.0"
+description = "A command-line malware scanning and file analysis tool"
+authors = [
+    {name = "PSYCh0"}
+]
+requires-python = ">=3.13"
+dependencies = [
+    "click (>=8.4.2,<9.0.0)",
+    "requests (>=2.34.2,<3.0.0)",
+    "python-dotenv (>=1.2.3,<2.0.0)"
+]
+
+[project.scripts]
+viperscan = "viperscan.cli:main"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
