@@ -3,20 +3,12 @@ import mimetypes
 from collections import Counter
 from pathlib import Path
 
+from viperscan.binary import analyze_binary, detect_format
 from viperscan.hashing import calculate_hashes
+from viperscan.strings import extract_strings
+from viperscan.yara_scan import scan_file as scan_yara
 
-
-INTERESTING_STRINGS = [
-    b"powershell",
-    b"cmd.exe",
-    b"CreateRemoteThread",
-    b"VirtualAlloc",
-    b"WriteProcessMemory",
-    b"http://",
-    b"https://",
-    b"/bin/sh",
-    b"/bin/bash",
-]
+DEFAULT_MAX_BYTES = 32 * 1024 * 1024
 
 
 def calculate_entropy(file_path: Path) -> float:
@@ -40,28 +32,35 @@ def calculate_entropy(file_path: Path) -> float:
     return entropy
 
 
-def find_interesting_strings(file_path: Path) -> list[str]:
-    found = []
-
-    data = file_path.read_bytes().lower()
-
-    for pattern in INTERESTING_STRINGS:
-        if pattern.lower() in data:
-            found.append(pattern.decode("ascii"))
-
-    return found
-
-
-def analyze_file(file_path: Path) -> dict:
+def analyze_file(file_path: Path, yara_rules=None) -> dict:
     mime_type, _ = mimetypes.guess_type(file_path)
 
-    return {
+    result = {
         "name": file_path.name,
         "path": str(file_path.resolve()),
         "size": file_path.stat().st_size,
         "extension": file_path.suffix or "None",
         "mime_type": mime_type or "Unknown",
-        "entropy": calculate_entropy(file_path),
+        "file_type": detect_format(file_path),
+        "entropy": round(calculate_entropy(file_path), 2),
         "hashes": calculate_hashes(file_path),
-        "interesting_strings": find_interesting_strings(file_path),
+        "strings": extract_strings(file_path),
+        "binary": analyze_binary(file_path),
+        "yara_matches": [],
+        "skipped": False,
+    }
+
+    if yara_rules is not None:
+        result["yara_matches"] = scan_yara(file_path, yara_rules)
+
+    return result
+
+
+def skipped_result(file_path: Path, reason: str) -> dict:
+    return {
+        "name": file_path.name,
+        "path": str(file_path.resolve()),
+        "size": file_path.stat().st_size if file_path.exists() else 0,
+        "skipped": True,
+        "reason": reason,
     }
